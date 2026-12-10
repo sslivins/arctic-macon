@@ -135,3 +135,7 @@ the hot-water **RUN** indicator, not a fault (severity `INFO`, skipped by
 `macon_decode_faults`). The rest were reverse-engineered live on the real unit
 (2026-07-05) one bit at a time against the OEM LCD and the Smart Life app.
 See `src/macon_faults.cpp` for the full annotated table.
+
+## License
+
+[MIT](LICENSE) © 2026 Stefan Slivinski
