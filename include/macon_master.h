@@ -172,7 +172,7 @@ public:
 private:
     MaconImage           &image_;
     MaconObservedCatalog &catalog_;
-    MaconCoverage         coverage_;
+    MaconCoverage         coverage_ = {false, false, 0};
     bool                  any_    = false;
     uint32_t              now_ms_ = 0;
 };
