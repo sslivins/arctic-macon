@@ -94,7 +94,7 @@ private:
 // ---------------------------------------------------------------------------
 struct MaconFeedResult {
     bool          any_response = false;              // >=1 response window ingested
-    MaconCoverage coverage     = {false, false};     // OR of windows touched
+    MaconCoverage coverage     = {false, false, 0};  // OR of windows touched
     uint32_t      last_frame_ms = 0;                 // most recent decoded frame ts
 };
 

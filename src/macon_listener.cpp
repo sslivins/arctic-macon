@@ -93,8 +93,7 @@ size_t MaconListener::drain(uint32_t now_ms, MaconFeedResult &result) {
                     pf.payload + pf.window->prefix_len,
                     pf.payload_len - pf.window->prefix_len);
                 result.any_response = true;
-                result.coverage.status_updated    |= cov.status_updated;
-                result.coverage.telemetry_updated |= cov.telemetry_updated;
+                result.coverage.merge(cov);
             }
             // Catalog the FULL payload (incl. any window prefix bytes that the
             // ingest strips) for diagnostics.

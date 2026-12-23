@@ -151,6 +151,28 @@ int main() {
         MaconImage img2;
         MaconCoverage cov2 = img2.ingest(TELEMETRY_FIRST, regs, 5);  // @0..@4
         CHECK(!cov2.status_updated);
+
+        // Per-field coverage follows the window that really carried each
+        // field: the read windows are polled independently.
+        CHECK(cov.covers(MaconField::CompressorFreq) && cov.covers(MaconField::AcCurrent));
+        MaconImage img3;
+        const MaconCoverage tel = img3.ingest(TELEMETRY_FIRST, regs, TELEMETRY_COUNT);
+        const MaconCoverage hold = img3.ingest(HOLDING_FIRST, regs, HOLDING_COUNT);
+        for (uint8_t i = 0; i < MACON_FIELD_COUNT; ++i) {
+            const MaconField f = static_cast<MaconField>(i);
+            const uint16_t a = macon_field_address(f);
+            const bool in_tel = a >= TELEMETRY_FIRST && a < TELEMETRY_FIRST + TELEMETRY_COUNT;
+            const bool in_hold = a >= HOLDING_FIRST && a < HOLDING_FIRST + HOLDING_COUNT;
+            CHECK(tel.covers(f) == in_tel);
+            CHECK(hold.covers(f) == in_hold);
+        }
+        CHECK(tel.covers(MaconField::CompressorFreq) && !tel.covers(MaconField::AcCurrent));
+        CHECK(hold.covers(MaconField::AcCurrent) && !hold.covers(MaconField::CompressorFreq));
+        MaconCoverage both = tel;
+        both.merge(hold);
+        CHECK(both.covers(MaconField::CompressorFreq) && both.covers(MaconField::AcCurrent));
+        CHECK(both.status_updated && both.telemetry_updated);
+        CHECK(!img3.ingest(TELEMETRY_FIRST, nullptr, 5).fields);
     }
 
     // --- raw passthrough + register poke/peek + window bounds ---------------

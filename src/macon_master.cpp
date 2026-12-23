@@ -250,8 +250,7 @@ MaconResult MaconMaster::write_advanced(const AdvWritePlan &plan)
 void MaconImageSink::on_window(uint16_t offset, const uint8_t *data, size_t len)
 {
     const MaconCoverage cov = image_.ingest_bytes(offset, data, len);
-    coverage_.status_updated    |= cov.status_updated;
-    coverage_.telemetry_updated |= cov.telemetry_updated;
+    coverage_.merge(cov);
     any_ = true;
 }
 

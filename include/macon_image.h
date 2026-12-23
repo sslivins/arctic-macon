@@ -56,6 +56,7 @@ enum class MaconField : uint8_t {
     HighPressure,       // raw signed byte (A11; unit unknown)
     LowPressure,        // raw byte (A12; unit unknown)
 };
+constexpr uint8_t MACON_FIELD_COUNT = static_cast<uint8_t>(MaconField::LowPressure) + 1;
 
 // Run-state flags (bit-level fields decoded from icon/run registers).
 // CompressorIcon is the LCD compressor icon only: the controller's "compressor
@@ -81,10 +82,25 @@ enum class MaconSetResult : uint8_t {
 
 // Which decode-relevant windows an ingest() touched, so the consumer can manage
 // freshness without knowing register numbers.
+// The two flags name the read windows; `fields` says, per MaconField, whether
+// the field's register was in what was ingested. The windows are polled
+// independently, so a consumer that tracks the freshness of one reading must
+// use covers(field), not a window flag that may describe a different window.
 struct MaconCoverage {
     bool status_updated;     // run-state / operating-mode window present
-    bool telemetry_updated;  // telemetry window (temps / power / compressor) present
+    bool telemetry_updated;  // telemetry window (temps / compressor) present
+    uint32_t fields;         // bit (1 << MaconField) per covered field
+
+    bool covers(MaconField f) const {
+        return (fields >> static_cast<uint8_t>(f)) & 1u;
+    }
+    void merge(const MaconCoverage &o) {
+        status_updated    |= o.status_updated;
+        telemetry_updated |= o.telemetry_updated;
+        fields            |= o.fields;
+    }
 };
+static_assert(MACON_FIELD_COUNT <= 32, "MaconCoverage::fields holds one bit per field");
 
 class MaconImage {
 public:

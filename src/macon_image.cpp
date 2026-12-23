@@ -102,12 +102,25 @@ void MaconImage::put(uint16_t addr, uint16_t value) {
     present_[idx] = true;
 }
 
-MaconCoverage MaconImage::ingest(uint16_t base, const uint16_t *regs, size_t count) {
-    MaconCoverage cov = { false, false };
-    if (regs == nullptr || count == 0) return cov;
+// Coverage of the wire range [base, base + count).
+static MaconCoverage coverage_of(uint16_t base, size_t count) {
+    MaconCoverage cov = { false, false, 0 };
     const uint32_t end = static_cast<uint32_t>(base) + static_cast<uint32_t>(count);
     cov.status_updated    = base <= REG_OPERATING_MODE  && end > REG_OPERATING_MODE;
     cov.telemetry_updated = base <= REG_COMPRESSOR_FREQ && end > REG_COMPRESSOR_FREQ;
+    for (uint8_t i = 0; i < MACON_FIELD_COUNT; ++i) {
+        FieldMap m;
+        if (field_map(static_cast<MaconField>(i), &m) && base <= m.reg && end > m.reg) {
+            cov.fields |= 1u << i;
+        }
+    }
+    return cov;
+}
+
+MaconCoverage MaconImage::ingest(uint16_t base, const uint16_t *regs, size_t count) {
+    MaconCoverage cov = { false, false, 0 };
+    if (regs == nullptr || count == 0) return cov;
+    cov = coverage_of(base, count);
     for (size_t i = 0; i < count; ++i) {
         put(static_cast<uint16_t>(base + i), regs[i]);
     }
@@ -115,11 +128,9 @@ MaconCoverage MaconImage::ingest(uint16_t base, const uint16_t *regs, size_t cou
 }
 
 MaconCoverage MaconImage::ingest_bytes(uint16_t base, const uint8_t *regs, size_t count) {
-    MaconCoverage cov = { false, false };
+    MaconCoverage cov = { false, false, 0 };
     if (regs == nullptr || count == 0) return cov;
-    const uint32_t end = static_cast<uint32_t>(base) + static_cast<uint32_t>(count);
-    cov.status_updated    = base <= REG_OPERATING_MODE  && end > REG_OPERATING_MODE;
-    cov.telemetry_updated = base <= REG_COMPRESSOR_FREQ && end > REG_COMPRESSOR_FREQ;
+    cov = coverage_of(base, count);
     for (size_t i = 0; i < count; ++i) {
         put(static_cast<uint16_t>(base + i), regs[i]);
     }
