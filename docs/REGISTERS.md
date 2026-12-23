@@ -103,7 +103,7 @@ as the `macon-nack-probe` follow-up). `MaconLink` detects a `0x86` best-effort.
 | @33 | — | Fault: sensor/comm/compressor | bitfield |
 | @34 | — | Fault: electrical/power-stage | bitfield |
 | @35 | — | Fault: refrigerant/protection (P-codes) | bitfield |
-| @36 | — | Icon bits #2 | bit1 defrost, bit4 fan |
+| @36 | — | Icon bits #2 | bit1 defrost, bit4 fan. **UNVERIFIED field observations** ([HP2, 2026-12](#field-observations-hp2-p06-lockout-and-freeze-protection-2026-12-2223)): bit0 = P-fault lockout latch, bit2 set during freeze protection (snowflake icon?), bit7 = pump running while locked out |
 | @37 | — | Status | bit2 compressor *icon* (not "running" — use frequency > 0), bit3 pump |
 | @39 | o3  | Outlet (supply) water temp | signed °C |
 | @40 | o2  | Inlet (return) water temp | signed °C |
@@ -123,13 +123,13 @@ as the `macon-nack-probe` follow-up). `MaconLink` detects a `0x86` best-effort.
 | @50 | A4  | AC input current | A |
 | @51 | A7  | DC bus voltage | ×10 = V |
 | @53 | A10 | DC (fan) motor speed | ×10 = RPM (tach-verified: raw 70 = 700 RPM) |
-| @57 | — | Run-state / fault code | `0x00` off, `0x20` hot-water RUN, low/high = P-faults |
+| @57 | — | Run-state / fault code | `0x00` off, `0x20` hot-water RUN, low/high = P-faults. **UNVERIFIED:** bit6 (`0x40`) set in mode 6, clear in mode 5 and during freeze protection (cooling function enabled?). Read-only in practice: an fc=0x06 write of `0x40` was ACKed and read back unchanged (HP2, 2026-12-23) |
 | @58 | o1  | Water tank temp | signed °C (real immersed DHW probe) |
 | @62 | Cn13 | Hot-water ceiling | see setpoints section |
 | @63 | A11 | High pressure (`high_pressure`) | Signed byte, shown as-is (bench-verified 2026-11-03: wrote 9, OEM A11 = 9; the live value 250 shows as −6). Unit and scale unknown. Constant −6 on both units, and every OEM log sent to Arctic shows A11 = −6, so no transducer is fitted. The library decodes it for units that have one; a UI should hide it by default. |
 | @64 | A12 | Low pressure (`low_pressure`) | Raw byte, shown as-is (bench-verified 2026-11-03: wrote 7, OEM A12 = 7). Unit and scale unknown. Constant 3 on both units and in every OEM log sent to Arctic, so no transducer is fitted. Decoded for units that have one; hide by default. |
 | @98 | o6  | Auxiliary (EVI) EEV opening (`aux_eev`) | Raw byte, shown as-is (bench-verified 2026-11-03: wrote 29, OEM o6 = 29; Arctic docs: "Auxiliary elec. expansion valve degree"). 0 almost always; opens only in some heating/idle conditions. **ASSUMPTION:** ×10 = steps (same as A5); reported in steps. See [EEV opening unit](#eev-opening-unit). |
-| @99 | — | Operating direction | `0x00` heating, `0x04` cooling (reversing valve) |
+| @99 | — | Operating direction | `0x00` heating, `0x04` cooling (reversing valve). **Disputed:** stays `0x04` while heating in Auto, and on HP2 (2026-12) bit2 rose before every pump start and dropped the same second the pump stopped, so it may be a demand/call flag rather than direction. See [field observations](#field-observations-hp2-p06-lockout-and-freeze-protection-2026-12-2223) |
 
 The installer **Cn** advanced-parameter block (mostly `@63 … @107`, plus `@18`/`@19` and the AP48–AP51 bytes
 beyond the read windows up to `@114`; the AP→offset map is a table, not a
@@ -216,7 +216,8 @@ bytes below are **not** shown on the OEM display at all.
 
 | wire offset | status | observed | hypothesis | how to verify |
 |-------------|--------|----------|------------|---------------|
-| @14 | ❓ | One-hot 16 / 32 / 64 / 128 (rarely 0). Steps at fixed local times, about 06:18, 09:18, 17:18 and 23:18, on both units | Time-of-day schedule or tariff period | Compare with the OEM timer/schedule settings; simulator value test |
+| @14 | ❓ | Summer: one-hot 16 / 32 / 64 / 128 (rarely 0), stepping at fixed local times, about 06:18, 09:18, 17:18 and 23:18, on both units. Winter (HP2, 2026-12-22/23): 0 all night except during freeze protection: 12 for the first 12–21 s, then 8, then 0 on exit | A state/phase byte: time-of-day schedule in summer, freeze-protection phase in winter | Compare with the OEM timer/schedule settings; log through more freeze-protection cycles |
+| @4 | ❓ | 1 normally; 5 (bit2) for exactly the duration of each freeze-protection cycle (@3 = 2), HP2 2026-12-23. HP1's "5 twice" in the summer capture fits | bit2 = freeze protection active | More freeze-protection cycles on both units |
 
 ### Constant bytes
 
@@ -226,7 +227,7 @@ treated as signed.
 
 | offset | value | offset | value |
 |--------|-------|--------|-------|
-| @4 | 1 (HP1 showed 5 twice) | @54–@56 | 0 |
+| — | (@4 moved to "Live, meaning unknown") | @54–@56 | 0 |
 | @5 | 0 | @59 | 35 (@60 and @61 next to it are the mode 3/4 setpoints, both 45) |
 | @6 | 15 | | |
 | @7 | 30 | | |
@@ -249,6 +250,49 @@ treated as signed.
 Holding bytes that `macon_advanced_params.cpp` maps to an installer parameter
 (AP13–AP47) are left out of this list. Those parameters are live settings,
 so their values are expected to stay fixed.
+
+## Field observations: HP2 P06 lockout and freeze protection (2026-12-22/23)
+
+**UNVERIFIED.** These come from one unit and one night, not from the OEM display or a bench write, so nothing here is decoded yet (tracked in #59). Source: a 1 Hz log of HP2's raw registers (Sun Peaks, controller 3.16.0/3.16.1) from 16:22 PT Dec 22 to 07:30 PT Dec 23. Outdoor −8 to −13 °C, mode 6 (hot water / cooling). Six P06 (low-pressure switch) trips led to a ~10.4 h lockout, followed by three freeze-protection cycles. Over the whole night, only @3, @4, @14, @35, @36, @37, @57 and @99 changed among the non-analog bytes.
+
+**Normal P06 trip** (five times, 16:48–17:27):
+
+| t | change |
+|---|--------|
+| 0 | @35 = 1, @37 bit2 (compressor icon) clears |
+| +29 s | @37 bit3 (pump) and @36 bit4 (fan) clear |
+| +118–120 s | @35 = 0 (auto-reset) |
+| +150 s | pump back on (@37 bit3) |
+| +175 s | fan on (@36 bit4) |
+| +210 s | compressor icon on (@37 bit2) |
+
+**Lockout:**
+- The 6th trip within 47.5 min (17:35:50) set **@36 bit0** together with @35 = 1 (@36 = 17). Bit0 was never set on trips 1–5.
+- @35 and @36 bit0 then stayed set for about 10.4 h.
+- Writing the mode over the bus (@3 6→5→6) did not clear them.
+- While locked out, the pump still ran on every call (17:40–19:40, 20:25–21:37, 22:23–01:26), and **@36 bit7** was set exactly while it ran (@36 = 129). Normal and freeze-protection pump runs never set bit7.
+
+**Lockout clear:**
+- At 03:59:20, @35 1→0 and @36 bit0 cleared in the same second that the board entered freeze protection (@3 6→2).
+- Water had only just reached 2 °C, because the lockout pump runs kept the loop at 36–41 °C until 01:26.
+- So this was the first freeze-protection entry since the lockout began.
+- Working theory: entering freeze protection clears a latched fault. A ~10 h timer is not ruled out.
+
+**Freeze protection** (03:59:20, 05:46:20, 07:30:04; about 27 s each):
+- @3 = 2.
+- **@4 = 5** (bit2), back to 1 on exit.
+- **@14 = 12 for 12–21 s, then 8**, 0 on exit.
+- **@36 = 4** (bit2, which the map labels "cooling", set with the compressor off, so it is probably the snowflake icon).
+- @37 = 8 (pump).
+- **@57 = 32** (bit6 clears; it also clears in mode 5, so bit6 likely means the cooling function is enabled).
+
+**@99 bit2:**
+- Rose 26 s before the normal pump start at 16:35, and exactly 5 min 1–2 s before each lockout pump run (20:24:53, 22:22:54).
+- Dropped in the same second the pump stopped (19:40:33, 21:37:39, 01:26:29), and when the mode was switched to 5.
+- Stayed 0 through the idle morning.
+- This fits a demand/call flag (for example the HBX stage call) better than a reversing-valve direction. Verify against the HBX ECO-600 stage history before changing `operating_direction`.
+
+**Fan:** @53 peaked at 70 (700 RPM) again at −13 °C. This supports 700 RPM as the maximum (see @53 above).
 
 ## Named fields (semantic API)
 
