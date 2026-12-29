@@ -22,7 +22,7 @@ namespace arctic {
 
 struct CatalogRegister {
     uint16_t addr;        // wire byte offset (@N)
-    const char *name;     // nullptr: not a verified named field
+    const char *name;     // display label (sentence case); nullptr: not a verified named field
     const char *code;     // OEM display code, or nullptr
     const char *unit;     // "°C", "Hz", ... or nullptr
     float scale;          // display = raw * scale

@@ -59,13 +59,19 @@ static void test_registers() {
                     backed = true;
             }
             CHECK(backed);
+            // Display labels, not the register map's short names: sentence
+            // case and no "Temp"/"Volt" abbreviations.
+            const std::string nm(r.name);
+            CHECK(nm.find("Temp") == std::string::npos && nm.find("Volt") == std::string::npos);
+            CHECK(nm.find(" W") == std::string::npos && nm.find(" T") == std::string::npos);
         } else {
             CHECK(r.unit == nullptr && r.code == nullptr);
         }
     }
     CHECK(total >= 30);
     CHECK(named >= 15);
-    CHECK(find_reg(REG_SUCTION_TEMP, &r) && r.name && std::string(r.code) == "A3" && r.is_signed && r.scale == 1.0f);
+    CHECK(find_reg(REG_SUCTION_TEMP, &r) && r.name && std::string(r.name) == "Suction" && std::string(r.code) == "A3" &&
+          r.is_signed && r.scale == 1.0f);
     CHECK(find_reg(REG_MAIN_EEV, &r) && r.scale == 10.0f && !r.is_signed);
     // Bitfield registers carry no name: their bits are listed instead.
     CHECK(find_reg(REG_FAULT, &r) && r.name == nullptr);
@@ -91,8 +97,10 @@ static void test_bits() {
         CHECK(seen.count({MACON_FAULT_BITS[i].reg, MACON_FAULT_BITS[i].bit}) == 1);
     }
     CHECK(faults == table.size());
-    // Each flag is listed where MaconImage::set_flag puts it, and set_flag
-    // changes that one bit only.
+    // Each named flag is listed where MaconImage::set_flag puts it, and
+    // set_flag changes that one bit only. The Cooling flag's bit is NOT named:
+    // its physical meaning is unconfirmed (it is also set in freeze
+    // protection), so the catalog must not publish a direction for it.
     const MaconFlag flags[] = {MaconFlag::Fan, MaconFlag::Cooling, MaconFlag::Pump,
                                MaconFlag::UnitOn, MaconFlag::Defrost, MaconFlag::CompressorIcon};
     for (MaconFlag f : flags) {
@@ -111,7 +119,7 @@ static void test_bits() {
             CHECK((diff & (diff - 1)) == 0);
             uint8_t bit = 0;
             while (!(diff & (1u << bit))) ++bit;
-            CHECK(seen.count({(uint16_t)(base + k), bit}) == 1);
+            CHECK(seen.count({(uint16_t)(base + k), bit}) == (f == MaconFlag::Cooling ? 0u : 1u));
         }
         CHECK(changed == 1);
     }

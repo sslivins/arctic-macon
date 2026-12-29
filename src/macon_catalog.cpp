@@ -14,20 +14,62 @@ constexpr uint16_t kFirstAddr = TELEMETRY_FIRST;
 constexpr uint16_t kEndAddr = HOLDING_FIRST + HOLDING_COUNT;
 static_assert(TELEMETRY_FIRST + TELEMETRY_COUNT == HOLDING_FIRST, "the two read windows are contiguous");
 
-// The run-state flags and their names, in bit-list order.
+// The run-state flags and their names, in bit-list order. MaconFlag::Cooling
+// is deliberately absent: the codec's `cooling_on` mapping is proven, but what
+// the bit means physically is not (it is also set during freeze protection),
+// so the catalog leaves that bit unnamed. tests/test_catalog.cpp asserts it.
 struct FlagName {
     MaconFlag flag;
     const char *name;
 };
 constexpr FlagName kFlags[] = {
     {MaconFlag::Defrost, "Defrost"},
-    {MaconFlag::Cooling, "Cooling (reversing valve)"},
     {MaconFlag::Fan, "Fan running"},
     {MaconFlag::CompressorIcon, "Compressor icon"},
     {MaconFlag::Pump, "Water pump running"},
     {MaconFlag::UnitOn, "Unit on"},
 };
 constexpr size_t kFlagCount = sizeof(kFlags) / sizeof(kFlags[0]);
+
+// Display labels for the verified numeric fields: sentence case, no
+// abbreviations, the names the dashboard and the fault report's charts use
+// (the register map's names are short engineering names).
+struct FieldLabel {
+    MaconField field;
+    const char *label;
+};
+constexpr FieldLabel kLabels[] = {
+    {MaconField::WaterTankTemp, "Tank"},
+    {MaconField::OutletWaterTemp, "Leaving water"},
+    {MaconField::InletWaterTemp, "Entering water"},
+    {MaconField::DischargeTemp, "Discharge"},
+    {MaconField::SuctionTemp, "Suction"},
+    {MaconField::OutdoorCoilTemp, "Outdoor coil"},
+    {MaconField::IndoorCoilTemp, "Indoor coil"},
+    {MaconField::OutdoorAmbientTemp, "Outdoor air"},
+    {MaconField::IpmTemp, "Inverter module"},
+    {MaconField::CoolingSetpoint, "Cooling setpoint"},
+    {MaconField::HeatingSetpoint, "Heating setpoint"},
+    {MaconField::HotWaterSetpoint, "Hot water setpoint"},
+    {MaconField::HotWaterCeiling, "Hot water ceiling"},
+    {MaconField::CompressorFreq, "Compressor"},
+    {MaconField::FanLevel, "Fan"},
+    {MaconField::AcVoltage, "Mains voltage"},
+    {MaconField::AcCurrent, "Current"},
+    {MaconField::DcVoltage, "DC bus"},
+    {MaconField::PrimaryEev, "Main EEV"},
+    {MaconField::AuxEev, "Aux EEV (EVI)"},
+    {MaconField::RealtimePower, "Power"},
+    {MaconField::HighPressure, "High pressure"},
+    {MaconField::LowPressure, "Low pressure"},
+};
+
+const char *label_of(MaconField f) {
+    for (const FieldLabel &l : kLabels) {
+        if (l.field == f) return l.label;
+    }
+    return nullptr;
+}
 
 // The verified numeric field whose single register is `addr`, if any.
 const MaconFieldDesc *verified_field_at(uint16_t addr) {
@@ -44,7 +86,8 @@ bool describe(uint16_t addr, CatalogRegister *out) {
     if (ri == nullptr) return false;
     const MaconFieldDesc *d = verified_field_at(addr);
     out->addr = addr;
-    out->name = d ? ri->name : nullptr;
+    const char *label = d ? label_of(d->field) : nullptr;
+    out->name = d ? (label ? label : ri->name) : nullptr;
     out->code = d ? d->oem_code : nullptr;
     out->unit = d ? ri->unit : nullptr;
     out->scale = ri->scale;
