@@ -1,6 +1,7 @@
 #include "macon_image.h"
 
 #include "macon_advanced_params.h"
+#include "macon_flag_map.h"
 #include "macon_registers.h"
 #include "tuya_codec.h"
 
@@ -62,7 +63,11 @@ bool field_map(MaconField f, FieldMap *m) {
     return false;
 }
 
-// Register + mask for each run-state flag. Returns false for an unmapped flag.
+}  // namespace
+
+namespace detail {
+
+// Register + mask for each run-state flag (declared in macon_flag_map.h).
 bool flag_map(MaconFlag f, uint16_t *reg, uint8_t *mask) {
     switch (f) {
         case MaconFlag::Fan:     *reg = REG_ICON_BITS2;    *mask = 0x10; return true;  // @36 bit4
@@ -76,7 +81,7 @@ bool flag_map(MaconFlag f, uint16_t *reg, uint8_t *mask) {
     return false;
 }
 
-}  // namespace
+}  // namespace detail
 
 // ---------------------------------------------------------------------------
 
@@ -183,7 +188,7 @@ MaconSetResult MaconImage::set_value(MaconField f, int32_t value) {
 
 void MaconImage::set_flag(MaconFlag f, bool on) {
     uint16_t reg = 0; uint8_t mask = 0;
-    if (!flag_map(f, &reg, &mask)) return;
+    if (!detail::flag_map(f, &reg, &mask)) return;
     const int idx = index_of(reg);
     if (idx < 0) return;
     uint16_t v = values_[idx];

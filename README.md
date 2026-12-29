@@ -22,6 +22,7 @@ register table, and the fault-code decoding that were previously copy-pasted
 | `macon_link.{h,cpp}` | **Transaction layer (Layer 2)** — `MaconLink` performs synchronous setpoint transactions and verified absolute-register writes (`write_register()`) over an injected `MaconTransport` the consumer implements on its UART. Still pure/host-testable. |
 | `macon_image.{h,cpp}` | **Opaque register image** — master side ingests polled windows (`ingest_bytes`) and decodes; slave side (simulator) builds state with semantic setters (`set_flag`, `set_working_mode`, `set_operating_direction`, `set_fault_site`, `fill_baseline`), serves windows (`read_window`) and applies fc=0x06 writes (`apply_write`). Not thread-safe. |
 | `macon_fields.{h,cpp}` | **Named-field catalog** — `MACON_FIELDS` descriptors (name, aliases, unit, range, step, verified) with `macon_field_find/set/get`, mode/direction string keys, and `macon_layout_fingerprint()` / `macon_catalog_fingerprint()` + `MACON_SEMANTIC_API_VERSION` so two consumers can prove they run the same mapping. |
+| `macon_catalog.{h,cpp}` | **Register catalog for consumers without the register map** — `catalog_register_at()` (address, scale, sign; name/unit/OEM code only for verified fields), `catalog_bit_at()` (fault bits and run-state flags, each address/bit once) and `catalog_window()` (the two poll windows). Lets a controller label raw register images (e.g. fault captures) without including `macon_registers.h`. |
 
 All code is in namespace `arctic` (registers/faults/advanced-params/state/link)
 and `tuya_codec` (codec).

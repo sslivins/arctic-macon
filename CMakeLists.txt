@@ -19,7 +19,8 @@ set(MACON_SRCS
     "src/macon_listener.cpp"
     "src/macon_faults.cpp"
     "src/macon_image.cpp"
-    "src/macon_fields.cpp")
+    "src/macon_fields.cpp"
+    "src/macon_catalog.cpp")
 
 if(ESP_PLATFORM)
     idf_component_register(

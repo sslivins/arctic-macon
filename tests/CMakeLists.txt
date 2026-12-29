@@ -70,3 +70,7 @@ add_test(NAME conformance COMMAND test_conformance)
 add_executable(test_fluid test_fluid.cpp)
 target_link_libraries(test_fluid PRIVATE arctic_macon)
 add_test(NAME fluid COMMAND test_fluid)
+
+add_executable(test_catalog test_catalog.cpp)
+target_link_libraries(test_catalog PRIVATE arctic_macon)
+add_test(NAME catalog COMMAND test_catalog)
